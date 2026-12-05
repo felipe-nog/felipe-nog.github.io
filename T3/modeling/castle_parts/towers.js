@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { CSG } from "../../libs/other/CSGMesh.js";
+import { createSlitGeometry } from "./slitUtils.js";
 
 
 export function buildCornerTowers(grupoCastelo, matPedra) {
@@ -15,19 +16,16 @@ export function buildCornerTowers(grupoCastelo, matPedra) {
     depthWrite: false,
   });
 
-  function createSlitCutter(largura = 0.9, alturaRet = 2.2, profundidade = 4.0) {
-    const box = new THREE.Mesh(new THREE.BoxGeometry(largura, alturaRet, profundidade));
-    box.position.set(0, alturaRet / 2, 0);
-    box.updateMatrix();
+  // Geometrias reutilizáveis de seteira (base plana + topo em arco)
+  const geomSlitRecessed = createSlitGeometry(0.9, 2.5, 2.4, 6);
+  const geomSlitChamber = createSlitGeometry(0.9, 2.4, 3.2, 6);
+  const geomSlitDeck = createSlitGeometry(0.9, 2.2, 3.2, 6);
 
-    const raioArco = largura / 2;
-    const arco = new THREE.Mesh(new THREE.CylinderGeometry(raioArco, raioArco, profundidade, 16));
-    arco.rotation.x = Math.PI / 2;
-    arco.position.set(0, alturaRet, 0);
-    arco.updateMatrix();
-
-    return CSG.fromMesh(box).union(CSG.fromMesh(arco));
-  }
+  const deg2rad = (deg) => (deg * Math.PI) / 180;
+  const lowerTierOffsets = [-55, 55].map(deg2rad);
+  const midTierOffsets = [-80, 0, 80].map(deg2rad);
+  const chamberTierOffsets = [-60, 60].map(deg2rad);
+  const deckTierOffsets = [-135, 180, 135].map(deg2rad);
 
   function createDoorCutter(largura = 2.6, alturaRet = 3.4, profundidade = 6.0) {
     const box = new THREE.Mesh(new THREE.BoxGeometry(largura, alturaRet, profundidade));
@@ -100,53 +98,69 @@ export function buildCornerTowers(grupoCastelo, matPedra) {
     },
   ];
 
+  // Constrói a geometria CSG da torre de canto uma única vez (doorAng base = Math.PI / 4)
+  // e reutiliza com rotação em Y nas 4 guaritas simétricas (muito mais rápido no carregamento)
+  const baseDoorAng = Math.PI / 4;
+  const baseExtCenter = baseDoorAng + Math.PI;
+
+  const geomOuter = new THREE.CylinderGeometry(raioTorre, raioTorre, altTorre, 24);
+  const outerMesh = new THREE.Mesh(geomOuter);
+  outerMesh.position.set(0, altTorre / 2, 0);
+  outerMesh.updateMatrix();
+
+  const altCavidade = altTorre - yAndar + 0.5;
+  const geomInner = new THREE.CylinderGeometry(raioInterno, raioInterno, altCavidade, 24);
+  const innerMesh = new THREE.Mesh(geomInner);
+  innerMesh.position.set(0, yAndar + altCavidade / 2, 0);
+  innerMesh.updateMatrix();
+
+  let csgTorreBase = CSG.fromMesh(outerMesh).subtract(CSG.fromMesh(innerMesh));
+
+  // Porta em arco recortada na altura da passarela voltada para o caminho de ronda
+  const doorCutter = createDoorCutter(2.6, 3.4, 6.0);
+  const doorMesh = CSG.toMesh(doorCutter, auxMat);
+  doorMesh.position.set(
+    Math.cos(baseDoorAng) * 5.0,
+    yAndar + 0.05,
+    Math.sin(baseDoorAng) * 5.0,
+  );
+  doorMesh.rotation.y = -baseDoorAng + Math.PI / 2;
+  doorMesh.updateMatrix();
+  csgTorreBase = csgTorreBase.subtract(CSG.fromMesh(doorMesh));
+
+  // Seteiras CSG em 4 níveis verticais ao longo da torre
+  const subtractRadialSlit = (geom, ang, radius, yPos) => {
+    const slitMesh = new THREE.Mesh(geom);
+    slitMesh.position.set(Math.cos(ang) * radius, yPos, Math.sin(ang) * radius);
+    slitMesh.rotation.y = -ang + Math.PI / 2;
+    slitMesh.updateMatrix();
+    csgTorreBase = csgTorreBase.subtract(CSG.fromMesh(slitMesh));
+  };
+
+  // Nível inferior (y = 5.5) e nível intermediário escalonado (y = 13.0) na face externa
+  lowerTierOffsets.forEach((off) => subtractRadialSlit(geomSlitRecessed, baseExtCenter + off, 5.5, 5.5));
+  midTierOffsets.forEach((off) => subtractRadialSlit(geomSlitRecessed, baseExtCenter + off, 5.5, 13.0));
+
+  // Nível da câmara interna (y = 21.3, vazado para fora)
+  chamberTierOffsets.forEach((off) => subtractRadialSlit(geomSlitChamber, baseExtCenter + off, 5.2, 21.3));
+
+  // Nível do deck superior (y = 27.1, vazado para fora)
+  deckTierOffsets.forEach((off) => subtractRadialSlit(geomSlitDeck, baseDoorAng + off, 5.2, yDeck + 0.6));
+
+  const sharedTorreGeometry = CSG.toMesh(csgTorreBase, auxMat, matPedra).geometry;
+  geomOuter.dispose();
+  geomInner.dispose();
+  geomSlitRecessed.dispose();
+  geomSlitChamber.dispose();
+  geomSlitDeck.dispose();
+
   posTorres.forEach((torre) => {
     const grupoTorre = new THREE.Group();
     grupoTorre.position.set(torre.x, 0, torre.z);
 
-    // Cilindro Externo contínuo de altura 30
-    const geomOuter = new THREE.CylinderGeometry(raioTorre, raioTorre, altTorre, 24);
-    const outerMesh = new THREE.Mesh(geomOuter);
-    outerMesh.position.set(0, altTorre / 2, 0);
-    outerMesh.updateMatrix();
-
-    // Cavidade Interna escavada via CSG na parte superior
-    const altCavidade = altTorre - yAndar + 0.5;
-    const geomInner = new THREE.CylinderGeometry(raioInterno, raioInterno, altCavidade, 24);
-    const innerMesh = new THREE.Mesh(geomInner);
-    innerMesh.position.set(0, yAndar + altCavidade / 2, 0);
-    innerMesh.updateMatrix();
-
-    let csgTorre = CSG.fromMesh(outerMesh).subtract(CSG.fromMesh(innerMesh));
-
-    // Porta em arco recortada na altura da passarela voltada para o caminho de ronda
-    const doorCutter = createDoorCutter(2.6, 3.4, 6.0);
-    const doorMesh = CSG.toMesh(doorCutter, auxMat);
-    doorMesh.position.set(
-      Math.cos(torre.doorAng) * 5.0,
-      yAndar + 0.05,
-      Math.sin(torre.doorAng) * 5.0,
-    );
-    doorMesh.rotation.y = -torre.doorAng + Math.PI / 2;
-    doorMesh.updateMatrix();
-    csgTorre = csgTorre.subtract(CSG.fromMesh(doorMesh));
-
-    // Seteiras CSG
-    torre.slitAngs.forEach((ang) => {
-      const slitCutter = createSlitCutter(0.9, 2.2, 4.0);
-      const slitMesh = CSG.toMesh(slitCutter, auxMat);
-      slitMesh.position.set(
-        Math.cos(ang) * 5.2,
-        yDeck + 0.6,
-        Math.sin(ang) * 5.2,
-      );
-      slitMesh.rotation.y = -ang + Math.PI / 2;
-      slitMesh.updateMatrix();
-      csgTorre = csgTorre.subtract(CSG.fromMesh(slitMesh));
-    });
-
-    // Malha visual CSG da torre completa
-    const meshTorre = CSG.toMesh(csgTorre, auxMat, matPedra);
+    // Malha visual CSG compartilhada e rotacionada para alinhar porta e seteiras
+    const meshTorre = new THREE.Mesh(sharedTorreGeometry, matPedra);
+    meshTorre.rotation.y = -(torre.doorAng - baseDoorAng);
     meshTorre.castShadow = true;
     meshTorre.receiveShadow = true;
     meshTorre.userData.collisionType = "none";

@@ -1,23 +1,15 @@
 import * as THREE from "three";
-import { CSG } from "../../libs/other/CSGMesh.js";
+import { subtractSlitsFromMesh } from "./slitUtils.js";
 
 export function buildWalls(grupoCastelo, materials) {
   const { matPedra } = materials;
-  const auxMat = new THREE.Matrix4();
 
-  function createSlitCutter(width = 1.1, straightHeight = 3.2, depth = 6) {
-    const stem = new THREE.Mesh(new THREE.BoxGeometry(width, straightHeight, depth));
-    stem.position.y = straightHeight / 2;
-    stem.updateMatrix();
-
-    const arch = new THREE.Mesh(
-      new THREE.CylinderGeometry(width / 2, width / 2, depth, 16),
-    );
-    arch.rotation.x = Math.PI / 2;
-    arch.position.y = straightHeight;
-    arch.updateMatrix();
-
-    return CSG.fromMesh(stem).union(CSG.fromMesh(arch));
+  function buildSlitWall(geometry, position, slits) {
+    const baseMesh = new THREE.Mesh(geometry, matPedra);
+    baseMesh.position.set(position[0], position[1], position[2]);
+    const mesh = subtractSlitsFromMesh(baseMesh, slits, matPedra);
+    grupoCastelo.add(mesh);
+    return mesh;
   }
 
   // Geometrias dos muros perimetrais
@@ -34,66 +26,91 @@ export function buildWalls(grupoCastelo, materials) {
   const geomMuroEmL = new THREE.BoxGeometry(8, 20, 1);
   const geomComplementoMuroEmL = new THREE.BoxGeometry(1, 20, 19);
 
-  // Construção dos muros
-  const muroFundo = new THREE.Mesh(geomMuroHoriz, matPedra);
-  muroFundo.position.set(0, 10, -40);
-  grupoCastelo.add(muroFundo);
+  // Muro do Fundo (z = -40): seteiras espaçadas em 2 níveis nos trechos laterais à torre central
+  const slitsMuroFundo = [
+    // Trecho esquerdo (x de -34 a -5)
+    ...[-27, -13].map((x) => ({ x, y: 12.5, z: -40, width: 1.0, straightHeight: 3.0 })),
+    { x: -20, y: 5.0, z: -40, width: 1.0, straightHeight: 3.0 },
+    // Trecho direito (x de 5 a 34)
+    ...[13, 27].map((x) => ({ x, y: 12.5, z: -40, width: 1.0, straightHeight: 3.0 })),
+    { x: 20, y: 5.0, z: -40, width: 1.0, straightHeight: 3.0 },
+  ];
+  buildSlitWall(geomMuroHoriz, [0, 10, -40], slitsMuroFundo);
 
-  const muroEsq = new THREE.Mesh(geomMuroVertEsq, matPedra);
-  muroEsq.position.set(-38, 10, -17.5);
-  grupoCastelo.add(muroEsq);
+  // Muro Esquerdo (x = -38, z de -35 a 0): seteiras espaçadas em 2 níveis
+  const slitsMuroEsq = [
+    ...[-27, -11].map((z) => ({
+      x: -38,
+      y: 12.5,
+      z,
+      rotY: Math.PI / 2,
+      width: 1.0,
+      straightHeight: 3.0,
+    })),
+    ...[-19, -5].map((z) => ({
+      x: -38,
+      y: 5.0,
+      z,
+      rotY: Math.PI / 2,
+      width: 1.0,
+      straightHeight: 3.0,
+    })),
+  ];
+  buildSlitWall(geomMuroVertEsq, [-38, 10, -17.5], slitsMuroEsq);
 
-  const muroDir = new THREE.Mesh(geomMuroVertDir, matPedra);
-  muroDir.position.set(38, 10, 0);
-  grupoCastelo.add(muroDir);
+  // Muro Direito (x = 38, z de -35 a 35): seteiras espaçadas em 2 níveis escalonados
+  const slitsMuroDir = [
+    ...[-26, -9, 9, 26].map((z) => ({
+      x: 38,
+      y: 12.5,
+      z,
+      rotY: Math.PI / 2,
+      width: 1.0,
+      straightHeight: 3.0,
+    })),
+    ...[-17.5, 0, 17.5].map((z) => ({
+      x: 38,
+      y: 5.0,
+      z,
+      rotY: Math.PI / 2,
+      width: 1.0,
+      straightHeight: 3.0,
+    })),
+  ];
+  buildSlitWall(geomMuroVertDir, [38, 10, 0], slitsMuroDir);
 
-  const muroFrenteEsqBase = new THREE.Mesh(geomMuroFrenteEsq, matPedra);
-  muroFrenteEsqBase.position.set(-21.5, 10, 40);
-  muroFrenteEsqBase.updateMatrix();
-  let muroFrenteEsqCSG = CSG.fromMesh(muroFrenteEsqBase);
-  [-28, -20].forEach((x) => {
-    const cutter = CSG.toMesh(createSlitCutter(), auxMat);
-    cutter.position.set(x, 8, 40);
-    cutter.updateMatrix();
-    muroFrenteEsqCSG = muroFrenteEsqCSG.subtract(CSG.fromMesh(cutter));
-  });
-  const muroFrenteEsq = CSG.toMesh(muroFrenteEsqCSG, auxMat, matPedra);
-  muroFrenteEsq.castShadow = true;
-  muroFrenteEsq.receiveShadow = true;
-  grupoCastelo.add(muroFrenteEsq);
+  // Muro Frontal Esquerdo (z = 40, trecho exposto x de -34 a -15): 3 seteiras escalonadas
+  const slitsMuroFrenteEsq = [
+    ...[-28.5, -20.5].map((x) => ({ x, y: 12.5, z: 40, width: 1.0, straightHeight: 3.0 })),
+    { x: -24.5, y: 5.0, z: 40, width: 1.0, straightHeight: 3.0 },
+  ];
+  buildSlitWall(geomMuroFrenteEsq, [-21.5, 10, 40], slitsMuroFrenteEsq);
 
-  const muroFrenteDirBase = new THREE.Mesh(geomMuroFrenteDir, matPedra);
-  muroFrenteDirBase.position.set(21.5, 10, 40);
-  muroFrenteDirBase.updateMatrix();
-  let muroFrenteDirCSG = CSG.fromMesh(muroFrenteDirBase);
-  [20, 28].forEach((x) => {
-    const cutter = CSG.toMesh(createSlitCutter(), auxMat);
-    cutter.position.set(x, 8, 40);
-    cutter.updateMatrix();
-    muroFrenteDirCSG = muroFrenteDirCSG.subtract(CSG.fromMesh(cutter));
-  });
-  const muroFrenteDir = CSG.toMesh(muroFrenteDirCSG, auxMat, matPedra);
-  muroFrenteDir.castShadow = true;
-  muroFrenteDir.receiveShadow = true;
-  grupoCastelo.add(muroFrenteDir);
+  // Muro Frontal Direito (z = 40, trecho exposto x de 15 a 34): 3 seteiras escalonadas
+  const slitsMuroFrenteDir = [
+    ...[20.5, 28.5].map((x) => ({ x, y: 12.5, z: 40, width: 1.0, straightHeight: 3.0 })),
+    { x: 24.5, y: 5.0, z: 40, width: 1.0, straightHeight: 3.0 },
+  ];
+  buildSlitWall(geomMuroFrenteDir, [21.5, 10, 40], slitsMuroFrenteDir);
 
-  // Construção dos muros em L na esquerda
-  const muroEsqPequeno = new THREE.Mesh(geomMuroEsqPequeno, matPedra);
-  muroEsqPequeno.position.set(-45, 10, 10);
-  grupoCastelo.add(muroEsqPequeno);
+  // Construção dos muros em L na esquerda com seteiras espaçadas
+  buildSlitWall(geomMuroEsqPequeno, [-45, 10, 10], [
+    { x: -45, y: 12.0, z: 15.5, rotY: Math.PI / 2, width: 0.9, straightHeight: 2.8, depth: 3.0 },
+  ]);
 
-  const muroEmL = new THREE.Mesh(geomMuroEmL, matPedra);
-  muroEmL.position.set(-41.5, 10, 20);
-  grupoCastelo.add(muroEmL);
+  buildSlitWall(geomMuroEmL, [-41.5, 10, 20], [
+    { x: -41.5, y: 12.0, z: 20, width: 0.9, straightHeight: 2.8, depth: 3.0 },
+  ]);
 
-  const complementoMuroEmL = new THREE.Mesh(geomComplementoMuroEmL, matPedra);
-  complementoMuroEmL.position.set(-38, 10, 29);
-  grupoCastelo.add(complementoMuroEmL);
+  buildSlitWall(geomComplementoMuroEmL, [-38, 10, 29], [
+    { x: -38, y: 12.5, z: 25.0, rotY: Math.PI / 2, width: 0.9, straightHeight: 2.8, depth: 3.0 },
+    { x: -38, y: 5.5, z: 30.0, rotY: Math.PI / 2, width: 0.9, straightHeight: 2.8, depth: 3.0 },
+  ]);
 
-  // Construção do muro sobre a porta
-  const muroSobrePorta = new THREE.Mesh(geomMuroSobrePorta, matPedra);
-  muroSobrePorta.position.set(0, 22, 40);
-  grupoCastelo.add(muroSobrePorta);
+  // Construção do muro sobre a porta com seteira central acima do arco de entrada
+  buildSlitWall(geomMuroSobrePorta, [0, 22, 40], [
+    { x: 0, y: 20.5, z: 40, width: 0.95, straightHeight: 2.6, depth: 4.0 },
+  ]);
 
   // Topos dos muros (caminháveis)
   const alturaTopoMuro = 0.1;

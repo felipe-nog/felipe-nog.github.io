@@ -19,6 +19,7 @@ import { setupPlayerHealth } from "./controls/playerHealth.js";
 import { setupVictoryScreen } from "./controls/victoryScreen.js";
 import { playSound, setAudioListener, startAudio } from "./controls/audioControls.js";
 import { setupShieldSystem } from "./controls/shieldControls.js";
+import { setupPauseMenu } from "./controls/pauseMenu.js";
 import {
   mountShootingSystem,
   setupShootingSystem,
@@ -140,6 +141,35 @@ const enemySystem = setupEnemySystem(
 // O jogo só começa quando o jogador clica em START na tela de carregamento.
 // Até lá a cena é apenas renderizada (aquece os shaders atrás da tela).
 let started = false;
+
+// ---------- Pausa ----------
+// Em primeira pessoa, pausar = liberar o mouse (ESC ou P) e retomar = recapturá-lo;
+// assim qualquer perda do pointer lock (ESC, trocar de aba) também pausa.
+const canPause = () =>
+  started && !playerHealth.isDead() && !victoryScreen.hasWon() && !reiniciandoAposQueda;
+
+const pauseMenu = setupPauseMenu({
+  onPauseRequest: ({ fromEscape = false } = {}) => {
+    if (!canPause()) return;
+    if (cameraSystem.isOrbital()) pauseMenu.pause();
+    else if (fpsControls.isLocked && !fromEscape) fpsControls.unlock(); // o unlock pausa
+  },
+  onResumeRequest: () => {
+    if (cameraSystem.isOrbital()) pauseMenu.resume();
+    else fpsControls.lock(); // o lock retoma
+  },
+});
+
+fpsControls.addEventListener("unlock", () => {
+  // Entrar na câmera orbital também libera o mouse, mas não é pausa
+  if (canPause() && !cameraSystem.isOrbital()) pauseMenu.pause();
+});
+fpsControls.addEventListener("lock", () => pauseMenu.resume());
+document.addEventListener("pointerlockerror", () => {
+  if (pauseMenu.isPaused()) {
+    pauseMenu.showNotice("Aguarde um instante e clique em CONTINUAR novamente.");
+  }
+});
 waitForStart().then(() => {
   started = true;
   startAudio();
@@ -160,7 +190,7 @@ function render() {
   const delta = clock.getDelta();
   playerHealth.update(delta);
 
-  if (playerHealth.isDead() || victoryScreen.hasWon()) {
+  if (playerHealth.isDead() || victoryScreen.hasWon() || pauseMenu.isPaused()) {
     renderer.render(scene, camera);
     return;
   }

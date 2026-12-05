@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { subtractSlitsFromMesh } from "./slitUtils.js";
 
 export function buildGuardTowers(grupoCastelo, matPedra) {
 
@@ -8,12 +9,45 @@ export function buildGuardTowers(grupoCastelo, matPedra) {
   const geomMiniTorre = new THREE.CylinderGeometry(1.6, 1.6, 5, 16);
   const geomDenteMiniTorre = new THREE.BoxGeometry(0.7, 0.6, 0.7);
 
-  const torreCentroFundo = new THREE.Mesh(geomTorreCentro, matPedra);
-  torreCentroFundo.position.set(0, 14, -40);
+  // Torre Central do Fundo (0, 14, -40) com seteiras equilibradas nas 4 faces
+  const baseCentroFundo = new THREE.Mesh(geomTorreCentro, matPedra);
+  baseCentroFundo.position.set(0, 14, -40);
+  const slitsCentroFundo = [
+    // Face externa traseira (z = -46): coluna central em 3 níveis
+    { x: 0, y: 5.0, z: -45.5, width: 0.95, straightHeight: 2.8, depth: 2.4 },
+    { x: 0, y: 12.5, z: -45.5, width: 0.95, straightHeight: 2.8, depth: 2.4 },
+    { x: 0, y: 20.0, z: -45.5, width: 0.95, straightHeight: 2.8, depth: 2.4 },
+    // Face interna voltada para o pátio (z = -34)
+    { x: 0, y: 10.5, z: -34.5, width: 0.95, straightHeight: 2.8, depth: 2.4 },
+    { x: 0, y: 21.5, z: -34.5, width: 0.95, straightHeight: 2.6, depth: 2.4 },
+    // Faces laterais (x = -5 e x = +5)
+    ...[-4.5, 4.5].flatMap((x) => [
+      { x, y: 12.5, z: -43.8, rotY: Math.PI / 2, width: 0.9, straightHeight: 2.8, depth: 2.4 },
+      { x, y: 21.5, z: -40.0, rotY: Math.PI / 2, width: 0.9, straightHeight: 2.6, depth: 2.4 },
+    ]),
+  ];
+  const torreCentroFundo = subtractSlitsFromMesh(baseCentroFundo, slitsCentroFundo, matPedra);
   grupoCastelo.add(torreCentroFundo);
 
-  const torreMuroEmL = new THREE.Mesh(geomTorreComplementar, matPedra);
-  torreMuroEmL.position.set(-45, 14, 5);
+  // Torre Lateral do Muro em L (-45, 14, 5) com seteiras equilibradas
+  const baseMuroEmL = new THREE.Mesh(geomTorreComplementar, matPedra);
+  baseMuroEmL.position.set(-45, 14, 5);
+  const slitsMuroEmL = [
+    // Face externa oeste (x = -50): coluna central em 3 níveis
+    { x: -49.5, y: 5.0, z: 5, rotY: Math.PI / 2, width: 0.95, straightHeight: 2.8, depth: 2.4 },
+    { x: -49.5, y: 12.5, z: 5, rotY: Math.PI / 2, width: 0.95, straightHeight: 2.8, depth: 2.4 },
+    { x: -49.5, y: 20.0, z: 5, rotY: Math.PI / 2, width: 0.95, straightHeight: 2.8, depth: 2.4 },
+    // Face frontal (+Z, z = 11)
+    { x: -47.4, y: 12.5, z: 10.5, width: 0.9, straightHeight: 2.8, depth: 2.4 },
+    { x: -42.6, y: 20.5, z: 10.5, width: 0.9, straightHeight: 2.8, depth: 2.4 },
+    // Face traseira (-Z, z = -1)
+    { x: -47.4, y: 12.5, z: -0.5, width: 0.9, straightHeight: 2.8, depth: 2.4 },
+    { x: -42.6, y: 20.5, z: -0.5, width: 0.9, straightHeight: 2.8, depth: 2.4 },
+    // Face interna leste (+X, x = -40)
+    { x: -40.5, y: 10.5, z: 5, rotY: Math.PI / 2, width: 0.95, straightHeight: 2.8, depth: 2.4 },
+    { x: -40.5, y: 21.5, z: 5, rotY: Math.PI / 2, width: 0.95, straightHeight: 2.6, depth: 2.4 },
+  ];
+  const torreMuroEmL = subtractSlitsFromMesh(baseMuroEmL, slitsMuroEmL, matPedra);
   grupoCastelo.add(torreMuroEmL);
 
   // Mini torre em cima da torreMuroEmL

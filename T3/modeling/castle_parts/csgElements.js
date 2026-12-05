@@ -3,32 +3,11 @@ import { CSG } from "../../libs/other/CSGMesh.js";
 
 /**
  * Cria elementos arquitetônicos avançados utilizando CSG (Constructive Solid Geometry):
- * 1. Pórtico monumental arqueado do portão principal com arco pleno vazado via CSG.
- * 2. Seteiras (Arrow Slits) nos muros perimetrais, com base inferior plana e superior arredondada.
+ * Pórtico monumental arqueado do portão principal com arco pleno vazado via CSG.)
  */
 export function buildCSGElements(grupoCastelo, materials) {
   const { matPedra, matPedraEscura } = materials;
   const auxMat = new THREE.Matrix4();
-
-  // =============================================================
-  // HELPER: Cortador de Seteira (base plana + topo semicilíndrico)
-  // Conforme requisito: base inferior plana e superior arredondada
-  // =============================================================
-  function createSlitCutter(largura = 1.0, alturaRet = 2.8, profundidade = 6.0) {
-    const boxMesh = new THREE.Mesh(new THREE.BoxGeometry(largura, alturaRet, profundidade));
-    boxMesh.position.set(0, alturaRet / 2, 0);
-    boxMesh.updateMatrix();
-
-    const raioArco = largura / 2;
-    const arcoMesh = new THREE.Mesh(new THREE.CylinderGeometry(raioArco, raioArco, profundidade, 16));
-    arcoMesh.rotation.x = Math.PI / 2;
-    arcoMesh.position.set(0, alturaRet, 0);
-    arcoMesh.updateMatrix();
-
-    const boxCSG = CSG.fromMesh(boxMesh);
-    const arcoCSG = CSG.fromMesh(arcoMesh);
-    return boxCSG.union(arcoCSG);
-  }
 
   // =============================================================
   // 1. PÓRTICO MONUMENTAL DO PORTÃO PRINCIPAL (z = 40)
@@ -66,26 +45,4 @@ export function buildCSGElements(grupoCastelo, materials) {
   molduraPortico.position.set(0, 18.2, 40.5);
   molduraPortico.userData.collisionType = "none";
   grupoCastelo.add(molduraPortico);
-
-  // 2. SETEIRAS NOS MUROS EXTERNOS VIA CSG
-
-  // 2.1 Seteiras no Muro do Fundo (z = -40)
-  const blocoFundo = new THREE.Mesh(new THREE.BoxGeometry(40, 12, 4.2), matPedra);
-  blocoFundo.position.set(0, 12, -40);
-  blocoFundo.updateMatrix();
-  let csFundo = CSG.fromMesh(blocoFundo);
-
-  [-18, -10, 10, 18].forEach((posX) => {
-    const cutter = createSlitCutter(1.0, 3.0, 6.0);
-    const cutterMesh = CSG.toMesh(cutter, auxMat);
-    cutterMesh.position.set(posX, 11, -40);
-    cutterMesh.updateMatrix();
-    csFundo = csFundo.subtract(CSG.fromMesh(cutterMesh));
-  });
-
-  const meshFundoSeteira = CSG.toMesh(csFundo, auxMat, matPedra);
-  meshFundoSeteira.castShadow = true;
-  meshFundoSeteira.receiveShadow = true;
-  meshFundoSeteira.userData.collisionType = "none";
-  grupoCastelo.add(meshFundoSeteira);
 }

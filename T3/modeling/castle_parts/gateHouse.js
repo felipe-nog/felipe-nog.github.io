@@ -1,15 +1,33 @@
 import * as THREE from "three";
+import { subtractSlitsFromMesh } from "./slitUtils.js";
 
 export function buildGatehouse(grupoCastelo, matPedra) {
   const geomTorreCentro = new THREE.BoxGeometry(10, 28, 12);
 
-  const torrePortaoEsq = new THREE.Mesh(geomTorreCentro, matPedra);
-  torrePortaoEsq.position.set(-10, 14, 40);
-  grupoCastelo.add(torrePortaoEsq);
+  function buildGateTower(centerX, sideSign) {
+    const base = new THREE.Mesh(geomTorreCentro, matPedra);
+    base.position.set(centerX, 14, 40);
 
-  const torrePortaoDir = new THREE.Mesh(geomTorreCentro, matPedra);
-  torrePortaoDir.position.set(10, 14, 40);
-  grupoCastelo.add(torrePortaoDir);
+    const outerFaceX = centerX + sideSign * 4.5;
+    const slits = [
+      // Face frontal (+Z, z = 46): coluna central em 3 níveis
+      { x: centerX, y: 5.0, z: 45.5, width: 0.95, straightHeight: 2.8, depth: 2.4 },
+      { x: centerX, y: 12.5, z: 45.5, width: 0.95, straightHeight: 2.8, depth: 2.4 },
+      { x: centerX, y: 20.0, z: 45.5, width: 0.95, straightHeight: 2.8, depth: 2.4 },
+      // Face lateral externa (projeção frontal em z = 43.8)
+      { x: outerFaceX, y: 8.5, z: 43.8, rotY: Math.PI / 2, width: 0.9, straightHeight: 2.8, depth: 2.4 },
+      { x: outerFaceX, y: 19.5, z: 43.8, rotY: Math.PI / 2, width: 0.9, straightHeight: 2.8, depth: 2.4 },
+      // Face voltada para o pátio interno (-Z, z = 34)
+      { x: centerX, y: 10.0, z: 34.5, width: 0.95, straightHeight: 2.8, depth: 2.4 },
+      { x: centerX, y: 21.5, z: 34.5, width: 0.95, straightHeight: 2.6, depth: 2.4 },
+    ];
+
+    const towerMesh = subtractSlitsFromMesh(base, slits, matPedra);
+    grupoCastelo.add(towerMesh);
+  }
+
+  buildGateTower(-10, -1);
+  buildGateTower(10, 1);
 
   buildParapeitos(grupoCastelo, matPedra);
   buildGarfos(grupoCastelo, matPedra);

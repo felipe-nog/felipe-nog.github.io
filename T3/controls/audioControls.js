@@ -25,13 +25,28 @@ const SOUNDS = {
 
 const HEARING_RANGE = 80; // sons posicionais somem além desta distância
 
+const VOLUME_STORAGE_KEY = "dungeonCastle.volume";
+const DEFAULT_VOLUMES = { master: 0.5, music: 0.6, sfx: 0.8 };
+const volumes = { ...DEFAULT_VOLUMES };
+try {
+  const saved = JSON.parse(localStorage.getItem(VOLUME_STORAGE_KEY));
+  for (const channel of Object.keys(volumes)) {
+    const value = saved?.[channel];
+    if (typeof value === "number" && value >= 0 && value <= 1) volumes[channel] = value;
+  }
+} catch {
+  // localStorage indisponível ou corrompido: usa os padrões
+}
+
 const context = THREE.AudioContext.getContext();
 const masterGain = context.createGain();
 masterGain.connect(context.destination);
 
 const musicGain = context.createGain();
-musicGain.gain.value = SOUNDS.music.volume;
 musicGain.connect(masterGain);
+
+const sfxGain = context.createGain();
+sfxGain.connect(masterGain);
 
 const buffers = {};
 const loader = new THREE.AudioLoader(loadingManager);
@@ -70,7 +85,7 @@ export function playSound(name, position) {
   const gain = context.createGain();
   source.buffer = buffer;
   gain.gain.value = volume;
-  source.connect(gain).connect(masterGain);
+  source.connect(gain).connect(sfxGain);
   source.start();
 }
 
@@ -90,8 +105,39 @@ export function startAudio() {
   startMusic();
 }
 
+function applyVolumes() {
+  masterGain.gain.value = volumes.master;
+  musicGain.gain.value = musicOn ? SOUNDS.music.volume * volumes.music : 0;
+  sfxGain.gain.value = volumes.sfx;
+}
+applyVolumes();
+
+/** Canais: "master", "music" ou "sfx". Valor entre 0 e 1, salvo entre sessões. */
+export function setVolume(channel, value) {
+  if (!(channel in volumes)) return;
+  volumes[channel] = Math.min(1, Math.max(0, value));
+  applyVolumes();
+  try {
+    localStorage.setItem(VOLUME_STORAGE_KEY, JSON.stringify(volumes));
+  } catch {
+    // sem persistência: o volume vale só para esta sessão
+  }
+}
+
+export function getVolume(channel) {
+  return volumes[channel];
+}
+
+export function isMusicOn() {
+  return musicOn;
+}
+
+export function setMusicOn(on) {
+  musicOn = on;
+  applyVolumes();
+}
+
 window.addEventListener("keydown", (event) => {
   if (event.code !== "KeyQ" || event.repeat || !musicStarted) return;
-  musicOn = !musicOn;
-  musicGain.gain.value = musicOn ? SOUNDS.music.volume : 0;
+  setMusicOn(!musicOn);
 });
