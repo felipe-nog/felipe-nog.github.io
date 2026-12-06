@@ -2,26 +2,26 @@ import * as THREE from "three";
 import { registerHingeDoor } from "./doors.js";
 
 export function buildInternalBuilding(grupo, offsetX, offsetZ, materials, direcaoPorta) {
-  const { matPedra, matMadeira, matTelhado } = materials;
+  const { matPedra, matPedraMusgo = matPedra, matMadeira, matTelhado } = materials;
   const grupoPredio = new THREE.Group();
 
-  const fundo = new THREE.Mesh(new THREE.BoxGeometry(16, 17, 2), matPedra);
+  const fundo = new THREE.Mesh(new THREE.BoxGeometry(16, 17, 2), matPedraMusgo);
   fundo.position.set(0, 9, -7);
   grupoPredio.add(fundo);
 
   const geomLado = new THREE.BoxGeometry(2, 17, 16);
-  const esq = new THREE.Mesh(geomLado, matPedra);
+  const esq = new THREE.Mesh(geomLado, matPedraMusgo);
   esq.position.set(-7, 9, 0);
   grupoPredio.add(esq);
-  const dir = new THREE.Mesh(geomLado, matPedra);
+  const dir = new THREE.Mesh(geomLado, matPedraMusgo);
   dir.position.set(7, 9, 0);
   grupoPredio.add(dir);
 
   const geomFrente = new THREE.BoxGeometry(4.5, 12, 2);
-  const frenteEsq = new THREE.Mesh(geomFrente, matPedra);
+  const frenteEsq = new THREE.Mesh(geomFrente, matPedraMusgo);
   frenteEsq.position.set(-5.75, 6, 7);
   grupoPredio.add(frenteEsq);
-  const frenteDir = new THREE.Mesh(geomFrente, matPedra);
+  const frenteDir = new THREE.Mesh(geomFrente, matPedraMusgo);
   frenteDir.position.set(5.75, 6, 7);
   grupoPredio.add(frenteDir);
 
@@ -80,6 +80,7 @@ export function buildInternalBuilding(grupo, offsetX, offsetZ, materials, direca
   const geomPorta = new THREE.BoxGeometry(7, 12, 1);
   const porta = new THREE.Mesh(geomPorta, matMadeira);
   porta.position.set(3.5, 0, 0);
+  porta.userData.uvMode = "fit";
   dobradica.add(porta);
 
   const topoPorta = new THREE.Mesh(

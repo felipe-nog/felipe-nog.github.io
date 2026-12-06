@@ -1,0 +1,16 @@
+Texturas (cor + normal map OpenGL, resolução 1k), licença CC0
+
+ambientCG - https://ambientcg.com
+castle/dark_stone_*            Bricks076A
+
+Poly Haven - https://polyhaven.com/textures
+castle/castle_stone_*          white_sandstone_bricks (base para bodiam_stone_color.jpg e bodiam_stone_moss_color.jpg)
+wood/gate_wood_*               wooden_gate (também usada na face interna de weapons/shield_wood_*)
+roof/roof_slates_*             roof_slates_02
+ground/dirt_*                  dirt
+ground/sand_path_*             gravelly_sand (base para ground/courtyard_gravel_color.jpg)
+
+ground/grass_color.jpg         assets/textures/grass.jpg do repositório da disciplina (+ normal map derivado)
+
+portal/*                       geradas por tools/generatePortalTextures.mjs
+                               (cor procedural + normal map calculado a partir do mapa de altura)

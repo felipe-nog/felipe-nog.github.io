@@ -7,20 +7,27 @@ const ASSET_PATH = "./assets/crossbow/";
 
 export const CROSSBOW_LOCAL_POSITION = new THREE.Vector3(0.17, -0.15, -0.5);
 const CROSSBOW_SCALE = 0.8;
-// O virote do asset é pequeno demais para ser percebido em primeira pessoa.
 const BOLT_SCALE = 2.5;
 
-// O modelo original aponta para +Z e traz o virote deslocado ao lado do corpo;
-// aqui ele é centralizado sobre o trilho.
 const BOLT_REST_POSITION = new THREE.Vector3(0, 0.055, -0.3);
 
 const textureLoader = new THREE.TextureLoader(loadingManager);
 
-function loadMaterial(colorFile) {
-  const map = textureLoader.load(ASSET_PATH + colorFile);
+function loadMaterial({ color, normal }) {
+  const map = textureLoader.load(ASSET_PATH + color);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
-  return new THREE.MeshLambertMaterial({ map });
+
+  const normalMap = textureLoader.load(ASSET_PATH + normal);
+  normalMap.anisotropy = 4;
+
+  return new THREE.MeshStandardMaterial({
+    map,
+    normalMap,
+    normalScale: new THREE.Vector2(1.1, 1.1),
+    roughness: 0.78,
+    metalness: 0.15,
+  });
 }
 
 function loadObj(file) {
@@ -31,13 +38,21 @@ function loadObj(file) {
   });
 }
 
-// Cada objeto do .obj usa uma textura de cor; os mapas PBR do asset são
-// ignorados porque a cena inteira usa MeshLambertMaterial.
+// Cada parte do .obj usa sua textura de cor + normal map correspondentes.
 const PART_TEXTURES = {
-  body: "medieval_crossbow_static_parts_color.png",
-  bolt: "bolt_color.png",
+  body: {
+    color: "medieval_crossbow_static_parts_color.png",
+    normal: "medieval_crossbow_static_parts_normal.png",
+  },
+  bolt: {
+    color: "bolt_color.png",
+    normal: "bolt_normal.png",
+  },
 };
-const DYNAMIC_TEXTURE = "medieval_crossbow_dynamic_parts_color.png";
+const DYNAMIC_TEXTURE = {
+  color: "medieval_crossbow_dynamic_parts_color.png",
+  normal: "medieval_crossbow_dynamic_parts_normal.png",
+};
 
 /**
  * Besta medieval importada (OBJ), anexada à câmera e apontando para -Z.
@@ -52,9 +67,9 @@ export function createCrossbow(camera) {
   crossbow.add(dart, muzzle);
 
   const materials = new Map();
-  const materialFor = (file) => {
-    if (!materials.has(file)) materials.set(file, loadMaterial(file));
-    return materials.get(file);
+  const materialFor = (spec) => {
+    if (!materials.has(spec.color)) materials.set(spec.color, loadMaterial(spec));
+    return materials.get(spec.color);
   };
 
   loadObj("medieval_crossbow.obj")

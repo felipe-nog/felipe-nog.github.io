@@ -12,6 +12,7 @@ import { buildInteriorPortal } from "./castle_parts/interiorPortal.js";
 import { buildWallWalkways } from "./castle_parts/wallWalkways.js";
 import { buildExternalAccess } from "./castle_parts/externalAccess.js";
 import { buildCSGElements } from "./castle_parts/csgElements.js";
+import { applyWorldUVs } from "./textureMapping.js";
 
 export { updateDoors } from "./castle_parts/doors.js";
 
@@ -28,11 +29,11 @@ export function buildCastle(scene) {
 
   // Modelagem do portão e da porta
   buildGate(grupoCastelo, materials);
-  buildGatehouse(grupoCastelo, materials.matPedra);
+  buildGatehouse(grupoCastelo, materials);
 
   // Modelagem das torres
-  buildCornerTowers(grupoCastelo, materials.matPedra);
-  buildGuardTowers(grupoCastelo, materials.matPedra);
+  buildCornerTowers(grupoCastelo, materials);
+  buildGuardTowers(grupoCastelo, materials);
 
   // Edificações Internas
   buildInternalBuilding(grupoCastelo, -15, 0, materials, 1);
@@ -42,17 +43,20 @@ export function buildCastle(scene) {
   const portalInterior = buildInteriorPortal(grupoCastelo, materials);
   grupoCastelo.userData.portalInterior = portalInterior.userData.puzzle;
 
-  // Escadas do muro
-  buildWallStairs(grupoCastelo, materials.matPedra);
+  // Escadas do muro (pedra envelhecida com musgo)
+  buildWallStairs(grupoCastelo, materials.matPedraMusgo);
 
-  // Passarelas elevadas conectando todos os muros
-  buildWallWalkways(grupoCastelo, materials.matPedra);
+  // Passarelas elevadas conectando todos os muros (pedra envelhecida com musgo)
+  buildWallWalkways(grupoCastelo, materials.matPedraMusgo);
 
   // Elementos arquitetônicos com CSG (Pórtico do portão, Seteiras e Acesso às torres)
   buildCSGElements(grupoCastelo, materials);
 
   // Acesso externo sobre a água (camadas de areia e verde, pontes e mirante)
   buildExternalAccess(grupoCastelo, materials);
+
+  // Texturas: projeta os UVs de todas as peças a partir da posição no mundo
+  applyWorldUVs(grupoCastelo);
 
   return grupoCastelo;
 }

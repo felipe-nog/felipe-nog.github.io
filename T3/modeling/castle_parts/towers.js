@@ -3,7 +3,10 @@ import { CSG } from "../../libs/other/CSGMesh.js";
 import { createSlitGeometry } from "./slitUtils.js";
 
 
-export function buildCornerTowers(grupoCastelo, matPedra) {
+export function buildCornerTowers(grupoCastelo, materialsOrStone) {
+  const matPedra = materialsOrStone?.matPedra ?? materialsOrStone;
+  const matPedraMusgo = materialsOrStone?.matPedraMusgo ?? matPedra;
+  const matPedraEscura = materialsOrStone?.matPedraEscura ?? matPedra;
   const raioTorre = 6.0;
   const raioInterno = 4.9;
   const altTorre = 30.0;
@@ -164,7 +167,18 @@ export function buildCornerTowers(grupoCastelo, matPedra) {
     meshTorre.castShadow = true;
     meshTorre.receiveShadow = true;
     meshTorre.userData.collisionType = "none";
+    meshTorre.userData.uvMode = "cylinder";
     grupoTorre.add(meshTorre);
+
+    // Embasamento úmido escalonado na linha d'água (como nas fotos do Castelo Bodiam)
+    const saiaAgua = new THREE.Mesh(
+      new THREE.CylinderGeometry(raioTorre + 0.16, raioTorre + 0.34, 2.6, 24),
+      matPedraEscura,
+    );
+    saiaAgua.position.set(0, 0.7, 0);
+    saiaAgua.userData.collisionType = "none";
+    saiaAgua.userData.uvMode = "cylinder";
+    grupoTorre.add(saiaAgua);
 
     // 5. Colisor da Base sólida (y = 0 a 18.0): impede atravessar a torre no chão do pátio
     // Termina em y = 18.0 para nunca colidir com o jogador andando na passarela (y = 20.05)
@@ -209,17 +223,18 @@ export function buildCornerTowers(grupoCastelo, matPedra) {
     // 8. Deck superior de observação transitável (y = 26.5)
     const deckTopo = new THREE.Mesh(
       new THREE.CylinderGeometry(raioInterno - 0.05, raioInterno - 0.05, 0.3, 24),
-      matPedra,
+      matPedraMusgo,
     );
     deckTopo.position.set(0, yDeck, 0);
     deckTopo.userData.collisionType = "walkable";
     grupoTorre.add(deckTopo);
 
-    // 9. Parapeito Circular no topo (y = 30)
-    const parapeito = new THREE.Mesh(geomParapeito, matPedra);
+    // 9. Parapeito Circular no topo (y = 30, pedra envelhecida com musgo)
+    const parapeito = new THREE.Mesh(geomParapeito, matPedraMusgo);
     parapeito.rotation.x = -Math.PI / 2;
     parapeito.position.set(0, altTorre, 0);
     parapeito.userData.collisionType = "none";
+    parapeito.userData.uvMode = "cylinder";
     grupoTorre.add(parapeito);
 
     // Dentes / ameias ao redor do parapeito
@@ -228,7 +243,7 @@ export function buildCornerTowers(grupoCastelo, matPedra) {
 
       const angulo = (i * 2 * Math.PI) / numDentes;
       const raioDente = raioTorre - 0.4;
-      const dente = new THREE.Mesh(geomDente, matPedra);
+      const dente = new THREE.Mesh(geomDente, matPedraMusgo);
 
       dente.position.x = Math.cos(angulo) * raioDente;
       dente.position.z = Math.sin(angulo) * raioDente;
@@ -243,11 +258,12 @@ export function buildCornerTowers(grupoCastelo, matPedra) {
     const raioMiniTorre = raioTorre - 0.4;
     miniTorre.position.set(raioMiniTorre, altTorre + 2.5, 0);
     miniTorre.userData.collisionType = "none";
+    miniTorre.userData.uvMode = "cylinder";
     grupoTorre.add(miniTorre);
 
     for (let j = 0; j < 5; j++) {
       const angGuarita = (j * 2 * Math.PI) / 5;
-      const dente = new THREE.Mesh(geomDenteMiniTorre, matPedra);
+      const dente = new THREE.Mesh(geomDenteMiniTorre, matPedraMusgo);
       dente.position.x = raioMiniTorre + Math.cos(angGuarita) * 1.3;
       dente.position.z = Math.sin(angGuarita) * 1.3;
       dente.position.y = altTorre + 1.5 + 2.5 + 1.2;

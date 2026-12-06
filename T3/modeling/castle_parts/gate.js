@@ -7,6 +7,7 @@ export function buildGate(grupoCastelo, materials) {
   const geomPortaPrincipal = new THREE.BoxGeometry(16, 16, 2);
   const portaPrincipal = new THREE.Mesh(geomPortaPrincipal, matMadeira);
   portaPrincipal.position.set(0, 8, 40);
+  portaPrincipal.userData.uvMode = "fit"; // textura alinhada às bordas do portão
   grupoCastelo.add(portaPrincipal);
 
   const topoPortaPrincipal = new THREE.Mesh(

@@ -1,7 +1,10 @@
 import * as THREE from "three";
 import { subtractSlitsFromMesh } from "./slitUtils.js";
 
-export function buildGatehouse(grupoCastelo, matPedra) {
+export function buildGatehouse(grupoCastelo, materialsOrStone) {
+  const matPedra = materialsOrStone?.matPedra ?? materialsOrStone;
+  const matPedraMusgo = materialsOrStone?.matPedraMusgo ?? matPedra;
+  const matPedraEscura = materialsOrStone?.matPedraEscura ?? matPedra;
   const geomTorreCentro = new THREE.BoxGeometry(10, 28, 12);
 
   function buildGateTower(centerX, sideSign) {
@@ -24,15 +27,26 @@ export function buildGatehouse(grupoCastelo, matPedra) {
 
     const towerMesh = subtractSlitsFromMesh(base, slits, matPedra);
     grupoCastelo.add(towerMesh);
+
+    // Embasamento úmido na base da torre junto à água (sem invadir o vão central do portão)
+    const saiaFrente = new THREE.Mesh(new THREE.BoxGeometry(10.3, 2.5, 0.35), matPedraEscura);
+    saiaFrente.position.set(centerX + sideSign * 0.12, 0.75, 46.1);
+    saiaFrente.userData.collisionType = "none";
+    grupoCastelo.add(saiaFrente);
+
+    const saiaLateral = new THREE.Mesh(new THREE.BoxGeometry(0.35, 2.5, 4.4), matPedraEscura);
+    saiaLateral.position.set(centerX + sideSign * 5.1, 0.75, 44.0);
+    saiaLateral.userData.collisionType = "none";
+    grupoCastelo.add(saiaLateral);
   }
 
   buildGateTower(-10, -1);
   buildGateTower(10, 1);
 
-  buildParapeitos(grupoCastelo, matPedra);
-  buildGarfos(grupoCastelo, matPedra);
-  buildDentes(grupoCastelo, matPedra);
-  buildMiniGuaritaPortao(grupoCastelo, matPedra);
+  buildParapeitos(grupoCastelo, matPedraMusgo);
+  buildGarfos(grupoCastelo, matPedraEscura);
+  buildDentes(grupoCastelo, matPedraMusgo);
+  buildMiniGuaritaPortao(grupoCastelo, matPedra, matPedraMusgo);
 }
 
 // Parapeitos no topo das torres centrais do portão e do muro sobre a porta
@@ -158,7 +172,7 @@ function buildDentes(grupoCastelo, matPedra) {
 }
 
 // Mini cilindro guarita decorativa sobre o muro central do portão
-function buildMiniGuaritaPortao(grupoCastelo, matPedra) {
+function buildMiniGuaritaPortao(grupoCastelo, matPedra, matDente = matPedra) {
   const geomMiniTorre = new THREE.CylinderGeometry(1.6, 1.6, 5, 16);
   const geomDenteMiniTorre = new THREE.BoxGeometry(0.7, 0.6, 0.7);
 
@@ -169,12 +183,13 @@ function buildMiniGuaritaPortao(grupoCastelo, matPedra) {
   posMiniGuaritas.forEach(pos => {
     const miniTorrePortao = new THREE.Mesh(geomMiniTorre, matPedra);
     miniTorrePortao.position.set(pos[0], 30, pos[1]);
+    miniTorrePortao.userData.uvMode = "cylinder";
     grupoCastelo.add(miniTorrePortao);
 
     // Dentes ao redor do topo do mini cilindro
     for (let j = 0; j < 5; j++) {
       const angGuarita = (j * 2 * Math.PI) / 5;
-      const dente = new THREE.Mesh(geomDenteMiniTorre, matPedra);
+      const dente = new THREE.Mesh(geomDenteMiniTorre, matDente);
       dente.position.x = pos[0] + (Math.cos(angGuarita) * 1.3);
       dente.position.z = pos[1] + (Math.sin(angGuarita) * 1.3);
       dente.position.y = 32.7;

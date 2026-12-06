@@ -171,6 +171,7 @@ export function buildExternalAccess(grupoCastelo, materials) {
   baseOctogono.castShadow = true;
   baseOctogono.receiveShadow = true;
   baseOctogono.userData.collisionType = "walkable";
+  baseOctogono.userData.uvMode = "cylinder";
   grupoAcesso.add(baseOctogono);
 
   // Saia inferior alargada na água (detalhe arquitetônico do mirante)
@@ -184,6 +185,7 @@ export function buildExternalAccess(grupoCastelo, materials) {
   const saiaOctogono = new THREE.Mesh(geomSaiaOctogono, matPedraEscura);
   saiaOctogono.position.set(0, -0.5, zOctogono);
   saiaOctogono.receiveShadow = true;
+  saiaOctogono.userData.uvMode = "cylinder";
   grupoAcesso.add(saiaOctogono);
 
   // Superfície de grama octogonal
@@ -251,6 +253,7 @@ function buildBarbicanRuin(grupo, matPedra, matPedraEscura, posX, posZ) {
   esfera.scale.set(largX / compZ, 1, 1);
   esfera.castShadow = true;
   esfera.receiveShadow = true;
+  esfera.userData.uvMode = "cylinder";
   grupoRuina.add(esfera);
 
   grupo.add(grupoRuina);

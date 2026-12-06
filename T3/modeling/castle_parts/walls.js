@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { subtractSlitsFromMesh } from "./slitUtils.js";
 
 export function buildWalls(grupoCastelo, materials) {
-  const { matPedra } = materials;
+  const { matPedra, matPedraMusgo = matPedra, matPedraEscura = matPedra } = materials;
 
   function buildSlitWall(geometry, position, slits) {
     const baseMesh = new THREE.Mesh(geometry, matPedra);
@@ -112,12 +112,31 @@ export function buildWalls(grupoCastelo, materials) {
     { x: 0, y: 20.5, z: 40, width: 0.95, straightHeight: 2.6, depth: 4.0 },
   ]);
 
-  // Topos dos muros (caminháveis)
+  // Embasamento úmido na linha d'água do fosso (faixa de pedra escura como nas fotos de Bodiam)
+  function addWaterlinePlinth(w, d, x, z) {
+    const plinth = new THREE.Mesh(
+      new THREE.BoxGeometry(w, 2.5, d),
+      matPedraEscura,
+    );
+    plinth.position.set(x, 0.75, z);
+    plinth.userData.collisionType = "none";
+    grupoCastelo.add(plinth);
+  }
+  addWaterlinePlinth(70, 0.35, 0, -42.1);       // Face externa do muro do fundo
+  addWaterlinePlinth(0.35, 70, 40.1, 0);        // Face externa do muro direito
+  addWaterlinePlinth(0.35, 35, -40.1, -17.5);   // Face externa do muro esquerdo
+  addWaterlinePlinth(20, 0.35, -24.5, 42.1);    // Face externa frontal esquerda (evita o portão)
+  addWaterlinePlinth(20, 0.35, 24.5, 42.1);     // Face externa frontal direita (evita o portão)
+  addWaterlinePlinth(0.35, 20, -45.6, 10);      // Muro em L externo
+  addWaterlinePlinth(8.2, 0.35, -41.5, 20.6);   // Dobra em L
+  addWaterlinePlinth(0.35, 19, -38.6, 29);      // Complemento do muro em L
+
+  // Topos dos muros (caminháveis, em pedra mais envelhecida com musgo)
   const alturaTopoMuro = 0.1;
 
   const topoMuroFundo = new THREE.Mesh(
     new THREE.BoxGeometry(70, alturaTopoMuro, 4),
-    matPedra,
+    matPedraMusgo,
   );
   topoMuroFundo.position.set(0, 20.05, -40);
   topoMuroFundo.userData.collisionType = "walkable";
@@ -125,7 +144,7 @@ export function buildWalls(grupoCastelo, materials) {
 
   const topoMuroEsq = new THREE.Mesh(
     new THREE.BoxGeometry(4, alturaTopoMuro, 70),
-    matPedra,
+    matPedraMusgo,
   );
   topoMuroEsq.position.set(-38, 20.05, 0);
   topoMuroEsq.userData.collisionType = "walkable";
@@ -137,7 +156,7 @@ export function buildWalls(grupoCastelo, materials) {
 
   const topoMuroFrenteEsq = new THREE.Mesh(
     new THREE.BoxGeometry(26, alturaTopoMuro, 4),
-    matPedra,
+    matPedraMusgo,
   );
   topoMuroFrenteEsq.position.set(-21.5, 20.05, 40);
   topoMuroFrenteEsq.userData.collisionType = "walkable";
@@ -149,7 +168,7 @@ export function buildWalls(grupoCastelo, materials) {
 
   const topoMuroEsqPequeno = new THREE.Mesh(
     new THREE.BoxGeometry(1, alturaTopoMuro, 20),
-    matPedra,
+    matPedraMusgo,
   );
   topoMuroEsqPequeno.position.set(-45, 20.05, 10);
   topoMuroEsqPequeno.userData.collisionType = "walkable";
@@ -157,7 +176,7 @@ export function buildWalls(grupoCastelo, materials) {
 
   const topoMuroEmL = new THREE.Mesh(
     new THREE.BoxGeometry(8, alturaTopoMuro, 1),
-    matPedra,
+    matPedraMusgo,
   );
   topoMuroEmL.position.set(-41.5, 20.05, 20);
   topoMuroEmL.userData.collisionType = "walkable";
@@ -165,7 +184,7 @@ export function buildWalls(grupoCastelo, materials) {
 
   const topoComplementoMuroEmL = new THREE.Mesh(
     new THREE.BoxGeometry(1, alturaTopoMuro, 19),
-    matPedra,
+    matPedraMusgo,
   );
   topoComplementoMuroEmL.position.set(-38, 20.05, 29);
   topoComplementoMuroEmL.userData.collisionType = "walkable";

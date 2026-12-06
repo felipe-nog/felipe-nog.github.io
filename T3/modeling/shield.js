@@ -3,13 +3,31 @@ import { GLTFLoader } from "../build/jsm/loaders/GLTFLoader.js";
 import { loadingManager } from "../loading/loadingManager.js";
 
 const MODEL_PATH = "./assets/shield/dragon_shield.glb";
+const SHIELD_WOOD_COLOR = "./assets/textures/weapons/shield_wood_color.jpg";
+const SHIELD_WOOD_NORMAL = "./assets/textures/weapons/shield_wood_normal.jpg";
 
 export const SHIELD_HEIGHT = 0.5;
+
+const textureLoader = new THREE.TextureLoader(loadingManager);
+
+function loadGlbTexture(path, isColor = false) {
+  const tex = textureLoader.load(path);
+  // Modelos glTF/GLB usam flipY = false e RepeatWrapping (várias ilhas UV usam u > 1)
+  tex.flipY = false;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
 
 export function createShield(camera) {
   const shield = new THREE.Group();
   shield.visible = false;
   camera.add(shield);
+
+  const woodColorMap = loadGlbTexture(SHIELD_WOOD_COLOR, true);
+  const woodNormalMap = loadGlbTexture(SHIELD_WOOD_NORMAL, false);
 
   new GLTFLoader(loadingManager).load(
     MODEL_PATH,
@@ -21,11 +39,16 @@ export function createShield(camera) {
         object.frustumCulled = false; // preso à câmera
         const material = object.material;
 
-        material.metalness = Math.min(material.metalness, 0.45);
-        material.emissiveIntensity = 0.9;
+        // Aplica a textura com tábuas de madeira foscas na face interna do escudo
+        material.map = woodColorMap;
+        material.normalMap = woodNormalMap;
+        material.normalScale.set(1.15, 1.15);
+        material.metalnessMap = null;
+        material.roughnessMap = null;
+        material.metalness = 0.05;
+        material.roughness = 0.88;
+        material.emissiveIntensity = 0.4;
         material.side = THREE.DoubleSide;
-        if (material.map) material.map.anisotropy = 8;
-        if (material.normalMap) material.normalMap.anisotropy = 8;
         material.needsUpdate = true;
       });
 

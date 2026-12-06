@@ -3,16 +3,20 @@ import { playSound } from "./audioControls.js";
 import {
   createKeyMaterial,
   createKeyMesh,
-  KEY_COLOR,
   KEY_EMISSIVE_INTENSITY,
 } from "../modeling/key.js";
+import { PEDESTAL_KEYS } from "../modeling/pedestalKeys.js";
 
-const TOTAL_KEYS = 4;
+const TOTAL_KEYS = PEDESTAL_KEYS.length;
 const PICKUP_DISTANCE = 3.2;
 const PEDESTAL_DISTANCE = 4.5;
 const LIGHT_INTENSITY = 80;
 const LIGHT_DISTANCE = 20;
 const PARKED_Y = -50;
+
+function toCssHex(colorInt) {
+  return `#${colorInt.toString(16).padStart(6, "0")}`;
+}
 
 function createHud() {
   const hud = document.createElement("div");
@@ -20,7 +24,7 @@ function createHud() {
     position: fixed; top: 16px; left: 16px; z-index: 10;
     display: flex; flex-direction: column; align-items: center; gap: 8px;
     padding: 10px 16px;
-    background: rgba(10, 12, 20, 0.6); border: 1px solid rgba(255, 200, 80, 0.4);
+    background: rgba(10, 12, 20, 0.65); border: 1px solid rgba(255, 200, 80, 0.4);
     border-radius: 10px; font: 600 15px sans-serif; color: #ffe9b0;
     pointer-events: none; user-select: none;`;
 
@@ -28,69 +32,78 @@ function createHud() {
   hud.appendChild(title);
 
   const slotsRow = document.createElement("div");
-  slotsRow.style.cssText = `display: flex; align-items: center; gap: 8px;`;
+  slotsRow.style.cssText = `display: flex; align-items: center; gap: 10px;`;
   hud.appendChild(slotsRow);
 
-  const slots = [];
-  for (let i = 0; i < TOTAL_KEYS; i++) {
+  const slots = PEDESTAL_KEYS.map((spec) => {
+    const cssColor = toCssHex(spec.color);
     const slot = document.createElement("span");
     slot.style.cssText = `
-      display: block; width: 18px; height: 18px; border-radius: 50%;
-      border: 2px solid rgba(255, 200, 80, 0.5); transition: all 0.25s;`;
+      display: flex; align-items: center; justify-content: center;
+      width: 20px; height: 20px; border-radius: 50%;
+      border: 2px solid ${cssColor}; font-size: 12px; color: #111;
+      transition: all 0.25s;`;
     slotsRow.appendChild(slot);
-    slots.push(slot);
-  }
+    return { element: slot, name: spec.name, cssColor };
+  });
 
   document.body.appendChild(hud);
 
-  const update = (count, placedCount) => {
-    title.textContent = `Pedestais: ${placedCount}/${TOTAL_KEYS} · Carregadas: ${count}`;
-    slots.forEach((slot, i) => {
-      const isPlaced = i < placedCount;
-      const isCarried = i >= placedCount && i < placedCount + count;
-      slot.style.background = isPlaced
-        ? "#7dff83"
+  const update = (carriedSet, placedSet) => {
+    title.textContent = `Pedestais: ${placedSet.size}/${TOTAL_KEYS} · Carregadas: ${carriedSet.size}`;
+    slots.forEach(({ element, name, cssColor }) => {
+      const isPlaced = placedSet.has(name);
+      const isCarried = carriedSet.has(name);
+      element.textContent = isPlaced ? "✓" : "";
+      element.style.background = isPlaced || isCarried ? cssColor : "transparent";
+      element.style.opacity = isPlaced || isCarried ? "1" : "0.45";
+      element.style.boxShadow = isPlaced
+        ? `0 0 12px 3px ${cssColor}, inset 0 0 0 2px #ffffff`
         : isCarried
-          ? "#ffc83d"
-          : "transparent";
-      slot.style.boxShadow = isPlaced
-        ? "0 0 10px 3px rgba(70, 255, 100, 0.8)"
-        : isCarried
-          ? "0 0 10px 3px rgba(255, 170, 30, 0.9)"
+          ? `0 0 10px 2px ${cssColor}`
           : "none";
     });
   };
 
-  update(0, 0);
+  update(new Set(), new Set());
   return update;
 }
 
 /**
- * Chaves soltas pelos inimigos, coleta por proximidade, HUD e atalho 'K'
- * (dá todas as chaves; apertar de novo restaura as que o jogador tinha).
+ * Chaves coloridas (uma para cada pedestal), coleta por proximidade, HUD e atalho 'K'
+ * (dá todas as chaves restantes; apertar de novo restaura as coletadas).
+ * Cada chave só pode ser posicionada no pedestal de mesma cor.
  */
 export function setupKeySystem(scene, camera, portalPuzzle) {
   const drops = [];
 
-  // Pool fixo de chaves + luzes (uma por chave). Criar/remover luzes ou
-  // materiais em tempo de jogo obriga o three.js a recompilar shaders (travada);
-  // aqui tudo existe desde o início, "estacionado" abaixo do chão, e os shaders
-  // são compilados já nos primeiros quadros.
-  const keyMaterial = createKeyMaterial();
-  const createPool = (count) => Array.from({ length: count }, () => {
-    const mesh = createKeyMesh(keyMaterial);
+  const keyMaterials = new Map(
+    PEDESTAL_KEYS.map((spec) => [spec.name, createKeyMaterial(spec.color)]),
+  );
+
+  const createColorSlot = (spec) => {
+    const material = keyMaterials.get(spec.name);
+    const mesh = createKeyMesh(material);
     mesh.frustumCulled = false;
-    const light = new THREE.PointLight(KEY_COLOR, 0, LIGHT_DISTANCE, 2);
+    mesh.userData.keyName = spec.name;
+    mesh.userData.keyColor = spec.color;
+    const light = new THREE.PointLight(spec.color, 0, LIGHT_DISTANCE, 2);
     scene.add(mesh, light);
-    const slot = { mesh, light };
+    const slot = { mesh, light, keyName: spec.name, keyColor: spec.color };
     park(slot);
     return slot;
-  });
-  const pool = createPool(TOTAL_KEYS);
-  // Reserva esferas próprias para os pedestais, inclusive para o atalho K,
-  // que pode ser usado antes de coletar as chaves derrubadas pelos inimigos.
-  const pedestalPool = createPool(TOTAL_KEYS);
+  };
+
+  // Fila de chaves coloridas que os inimigos derrubam (uma de cada cor)
+  const dropPool = PEDESTAL_KEYS.map((spec) => createColorSlot(spec));
+  // Reserva uma esfera própria por cor para encaixar nos pedestais (inclusive via atalho K)
+  const pedestalSlots = new Map(
+    PEDESTAL_KEYS.map((spec) => [spec.name, createColorSlot(spec)]),
+  );
+
   const placedKeys = [];
+  const placedNames = new Set();
+  const collectedNames = new Set();
   const pedestals = portalPuzzle?.pedestals ?? [];
   const hatch = portalPuzzle?.hatch;
   const hatchSurface = portalPuzzle?.hatchSurface;
@@ -109,23 +122,29 @@ export function setupKeySystem(scene, camera, portalPuzzle) {
 
   const renderHud = createHud();
 
-  let collected = 0;
   let cheatActive = false;
-  let cheatCount = TOTAL_KEYS;
 
-  const carried = () => (cheatActive ? cheatCount : collected);
-  const updateHud = () => renderHud(carried(), placedKeys.length);
+  const getActiveCarriedSet = () => {
+    if (!cheatActive) return collectedNames;
+    const allRemaining = new Set();
+    PEDESTAL_KEYS.forEach(({ name }) => {
+      if (!placedNames.has(name)) allRemaining.add(name);
+    });
+    return allRemaining;
+  };
+
+  const carried = () => getActiveCarriedSet().size;
+  const updateHud = () => renderHud(getActiveCarriedSet(), placedNames);
   updateHud();
 
   window.addEventListener("keydown", (event) => {
     if (event.repeat || event.key.toLowerCase() !== "k") return;
     cheatActive = !cheatActive;
-    cheatCount = Math.max(0, TOTAL_KEYS - placedKeys.length);
     updateHud();
   });
 
   function dropKey(position) {
-    const slot = pool.pop();
+    const slot = dropPool.shift();
     if (!slot) return;
     const { mesh, light } = slot;
     mesh.position.copy(position);
@@ -139,16 +158,25 @@ export function setupKeySystem(scene, camera, portalPuzzle) {
   let elapsed = 0;
 
   function placeCarriedKey() {
-    if (carried() <= 0 || !pedestalPool.length) return;
+    const available = getActiveCarriedSet();
+    if (available.size === 0) return;
 
     for (let i = 0; i < pedestals.length; i++) {
       const pedestal = pedestals[i];
       if (pedestal.userData.hasKey) continue;
+
+      const requiredKey = pedestal.userData.keyName;
+      if (!requiredKey || !available.has(requiredKey)) continue;
+
       pedestal.getWorldPosition(pedestalWorldPosition);
       if (pedestalWorldPosition.distanceTo(cameraPosition) > PEDESTAL_DISTANCE) continue;
 
-      if (!takeKey()) return;
-      const slot = pedestalPool.pop();
+      const slot = pedestalSlots.get(requiredKey);
+      if (!slot) continue;
+
+      collectedNames.delete(requiredKey);
+      placedNames.add(requiredKey);
+
       const { mesh, light } = slot;
       pedestal.add(mesh);
       mesh.position.set(0, 1.7, 0);
@@ -182,17 +210,20 @@ export function setupKeySystem(scene, camera, portalPuzzle) {
       drop.light.position.copy(drop.mesh.position);
       if (drop.mesh.position.distanceTo(cameraPosition) <= PICKUP_DISTANCE) {
         park(drop.slot);
-        pool.push(drop.slot);
         drops.splice(i, 1);
-        collected = Math.min(collected + 1, TOTAL_KEYS - placedKeys.length);
+        if (!placedNames.has(drop.slot.keyName)) {
+          collectedNames.add(drop.slot.keyName);
+        }
         playSound("collectKey");
         updateHud();
       }
     }
 
     placeCarriedKey();
-    keyMaterial.emissiveIntensity =
-      KEY_EMISSIVE_INTENSITY + Math.sin(elapsed * 4) * 0.4;
+    const pulse = KEY_EMISSIVE_INTENSITY + Math.sin(elapsed * 4) * 0.4;
+    keyMaterials.forEach((mat) => {
+      mat.emissiveIntensity = pulse;
+    });
     placedKeys.forEach(({ slot }, index) => {
       slot.mesh.getWorldPosition(keyWorldPosition);
       slot.light.position.copy(keyWorldPosition);
@@ -209,10 +240,16 @@ export function setupKeySystem(scene, camera, portalPuzzle) {
     }
   }
 
-  function takeKey() {
-    if (carried() <= 0) return false;
-    if (cheatActive) cheatCount -= 1;
-    else collected -= 1;
+  function takeKey(keyName) {
+    if (keyName) {
+      if (!getActiveCarriedSet().has(keyName)) return false;
+      collectedNames.delete(keyName);
+      updateHud();
+      return true;
+    }
+    const first = getActiveCarriedSet().values().next().value;
+    if (!first) return false;
+    collectedNames.delete(first);
     updateHud();
     return true;
   }

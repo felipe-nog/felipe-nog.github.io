@@ -1,7 +1,10 @@
 import * as THREE from "three";
 import { subtractSlitsFromMesh } from "./slitUtils.js";
 
-export function buildGuardTowers(grupoCastelo, matPedra) {
+export function buildGuardTowers(grupoCastelo, materialsOrStone) {
+  const matPedra = materialsOrStone?.matPedra ?? materialsOrStone;
+  const matPedraMusgo = materialsOrStone?.matPedraMusgo ?? matPedra;
+  const matPedraEscura = materialsOrStone?.matPedraEscura ?? matPedra;
 
   // Geometrias das torres
   const geomTorreCentro = new THREE.BoxGeometry(10, 28, 12);
@@ -50,14 +53,26 @@ export function buildGuardTowers(grupoCastelo, matPedra) {
   const torreMuroEmL = subtractSlitsFromMesh(baseMuroEmL, slitsMuroEmL, matPedra);
   grupoCastelo.add(torreMuroEmL);
 
+  // Embasamento úmido na linha d'água das torres de guarda (faces voltadas ao fosso)
+  const saiaCentroFundo = new THREE.Mesh(new THREE.BoxGeometry(10.5, 2.5, 4.5), matPedraEscura);
+  saiaCentroFundo.position.set(0, 0.75, -44.0);
+  saiaCentroFundo.userData.collisionType = "none";
+  grupoCastelo.add(saiaCentroFundo);
+
+  const saiaMuroEmL = new THREE.Mesh(new THREE.BoxGeometry(5.5, 2.5, 12.5), matPedraEscura);
+  saiaMuroEmL.position.set(-47.5, 0.75, 5);
+  saiaMuroEmL.userData.collisionType = "none";
+  grupoCastelo.add(saiaMuroEmL);
+
   // Mini torre em cima da torreMuroEmL
   const miniTorreMuroEmL = new THREE.Mesh(geomMiniTorre, matPedra);
   miniTorreMuroEmL.position.set(-41.5, 29, 1);
+  miniTorreMuroEmL.userData.uvMode = "cylinder";
   grupoCastelo.add(miniTorreMuroEmL);
 
   for (let j = 0; j < 5; j++) {
     const angGuarita = (j * 2 * Math.PI) / 5;
-    const dente = new THREE.Mesh(geomDenteMiniTorre, matPedra);
+    const dente = new THREE.Mesh(geomDenteMiniTorre, matPedraMusgo);
     dente.position.x = -41.5 + Math.cos(angGuarita) * 1.3;
     dente.position.z = 1 + Math.sin(angGuarita) * 1.3;
     dente.position.y = 31.5;
@@ -65,7 +80,7 @@ export function buildGuardTowers(grupoCastelo, matPedra) {
     grupoCastelo.add(dente);
   }
 
-  buildParapeitoMuroEmL(grupoCastelo, matPedra);
+  buildParapeitoMuroEmL(grupoCastelo, matPedraMusgo);
 }
 
 // Parapeito e dentes no topo da torreMuroEmL
