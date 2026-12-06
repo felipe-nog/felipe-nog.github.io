@@ -14,6 +14,7 @@ import { buildCastle, updateDoors } from "./modeling/castle.js";
 import { setupDayNightLighting } from "./lighting/dayNightLighting.js";
 import { createCastleWater, updateCastleWater } from "./modeling/castleWater.js";
 import { updateCastleTorches } from "./modeling/torches.js";
+import { buildExternalLandscape } from "./modeling/externalLandscape.js";
 import { setupEnemySystem } from "./controls/enemyControls.js";
 import { setupKeySystem } from "./controls/keyControls.js";
 import { waitForStart } from "./loading/loadingManager.js";
@@ -121,9 +122,16 @@ const castelo = buildCastle(scene);
 const plano = createWaterFloorWithPortalOpening(castelo.scale.x);
 plano.userData.collisionType = "walkable";
 scene.add(plano);
-const lighting = setupDayNightLighting(scene, renderer, [castelo, plano], camera);
+const paisagemExterna = buildExternalLandscape(scene);
+const lighting = setupDayNightLighting(
+  scene,
+  renderer,
+  [castelo, plano, paisagemExterna],
+  camera,
+);
 const agua = createCastleWater(castelo.scale.x);
 scene.add(agua);
+const objetosComColisao = [castelo, plano, paisagemExterna];
 const portalWorldCenter = castelo.localToWorld(new THREE.Vector3(0, 0, 10));
 const portalHalfSize = 3.15 * castelo.scale.x;
 let reiniciandoAposQueda = false;
@@ -177,10 +185,12 @@ document.addEventListener("pointerlockerror", () => {
   }
 });
 waitForStart().then(() => {
-  started = true;
   startAudio();
   clock.getDelta(); // descarta o tempo gasto na tela de carregamento
   fpsControls.lock();
+  return paisagemExterna.userData.ready;
+}).then(() => {
+  started = true;
 });
 
 render();
@@ -206,7 +216,7 @@ function render() {
     return;
   }
 
-  const ocorreuColisao = updateMovement(fpsControls, delta, [castelo, plano]);
+  const ocorreuColisao = updateMovement(fpsControls, delta, objetosComColisao);
 
   if (cameraSystem.isOrbital()) {
     orbitControls.update();
@@ -219,9 +229,9 @@ function render() {
   shieldSystem.update(delta);
   shootingSystem.setHolster(shieldSystem.getProgress());
 
-  enemySystem.update(delta, lighting.isNight(), [castelo, plano]);
+  enemySystem.update(delta, lighting.isNight(), objetosComColisao);
   keySystem.update(delta);
-  shootingSystem.update(delta, [castelo, plano], enemySystem.targets);
+  shootingSystem.update(delta, objetosComColisao, enemySystem.targets);
 
   updateDoors(camera);
 

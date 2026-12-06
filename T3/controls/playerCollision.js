@@ -114,7 +114,9 @@ export function createCollisionContext(collisionObjects = []) {
     );
     if (
       colliders.some((object) => {
-        const objectBounds = new THREE.Box3().setFromObject(object);
+        const objectBounds = object.isBox3
+          ? object
+          : new THREE.Box3().setFromObject(object);
         return playerBounds.intersectsBox(objectBounds);
       })
     )

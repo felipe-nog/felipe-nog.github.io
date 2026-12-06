@@ -10,6 +10,9 @@ export function collectCollisionData(collisionObjects) {
 
   const visit = (object) => {
     if (!object.visible) return;
+    if (object.userData.collisionBounds) {
+      colliders.push(...object.userData.collisionBounds);
+    }
     if (object.userData.isProjectile || object.userData.isGun || object.userData.collisionType === "none") return;
     if (object.isMesh) {
       const bounds = new THREE.Box3().setFromObject(object);
@@ -44,6 +47,8 @@ export function collectCollisionData(collisionObjects) {
 
 export function getSolidBounds(collisionObjects) {
   const { colliders, walkableBounds } = collectCollisionData(collisionObjects);
-  const colliderBounds = colliders.map((object) => new THREE.Box3().setFromObject(object));
+  const colliderBounds = colliders.map((object) =>
+    object.isBox3 ? object : new THREE.Box3().setFromObject(object),
+  );
   return [...colliderBounds, ...walkableBounds];
 }
