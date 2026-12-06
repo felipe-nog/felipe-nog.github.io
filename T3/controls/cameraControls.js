@@ -24,6 +24,8 @@ export function setupCameraSystem(camera, domElement) {
   orbitControls.enableRotate = true;
   orbitControls.enableZoom = true;
   orbitControls.enablePan = false;
+  orbitControls.maxDistance = 1200;
+  orbitControls.maxPolarAngle = Math.PI / 2 - 0.04;
 
   const cameraSavedPosition = new THREE.Vector3();
   const cameraSavedQuaternion = new THREE.Quaternion();

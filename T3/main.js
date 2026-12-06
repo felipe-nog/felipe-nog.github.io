@@ -72,6 +72,8 @@ function createWaterFloorWithPortalOpening(castleScale) {
 scene = new THREE.Scene();
 renderer = initRenderer();
 camera = initCamera(new THREE.Vector3(0, 4, 10));
+camera.far = 4500;
+camera.updateProjectionMatrix();
 cameraSystem = setupCameraSystem(camera, renderer.domElement);
 
 const { fpsControls, orbitControls } = cameraSystem;

@@ -140,15 +140,14 @@ function createSkySphere(fragmentShader, initialWeight) {
     vertexShader,
     fragmentShader,
     side: THREE.BackSide,
-    transparent: true,
+    transparent: false,
     depthWrite: false,
-    // O depth test mantém castelo e outros objetos à frente do céu.
-    depthTest: true,
-    blending: THREE.AdditiveBlending,
+    depthTest: false,
+    blending: THREE.NormalBlending,
     toneMapped: true,
   });
   const sphere = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), material);
-  sphere.scale.setScalar(500);
+  sphere.scale.setScalar(2500);
   sphere.frustumCulled = false;
   sphere.renderOrder = -1000;
   return { sphere, uniforms };
