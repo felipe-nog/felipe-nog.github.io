@@ -104,5 +104,6 @@ export function setupDayNightLighting(scene, renderer, shadowCasters = [], camer
     directionalLight,
     ambientLight,
     update: (time) => skyboxes.update(time),
+    warmUp: (renderer) => skyboxes.warmUp(renderer),
   };
 }

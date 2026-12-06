@@ -160,11 +160,26 @@ export function setupAnimatedSkyboxes(scene, camera) {
   scene.add(daySky.sphere, nightSky.sphere);
 
   let nightMix = 0;
+  // Só a esfera ativa é desenhada: a outra teria peso 0 mas ainda pagaria o
+  // shader de tela inteira (nuvens/estrelas).
+  const applyVisibility = () => {
+    daySky.sphere.visible = nightMix === 0;
+    nightSky.sphere.visible = nightMix === 1;
+  };
+  applyVisibility();
   return {
     setNight(isNight) {
       nightMix = isNight ? 1 : 0;
       daySky.uniforms.uWeight.value = 1 - nightMix;
       nightSky.uniforms.uWeight.value = nightMix;
+      applyVisibility();
+    },
+    /** Compila o shader da esfera oculta para a troca dia/noite não travar. */
+    warmUp(renderer) {
+      daySky.sphere.visible = true;
+      nightSky.sphere.visible = true;
+      renderer.compile(scene, camera);
+      applyVisibility();
     },
     update(time) {
       daySky.sphere.position.copy(camera.position);

@@ -76,10 +76,24 @@ function createHud() {
  */
 export function setupKeySystem(scene, camera, portalPuzzle) {
   const drops = [];
+  const placedNames = new Set();
 
   const keyMaterials = new Map(
     PEDESTAL_KEYS.map((spec) => [spec.name, createKeyMaterial(spec.color)]),
   );
+
+  // Uma única PointLight por cor, compartilhada entre a chave que cai do
+  // inimigo e a que fica no pedestal (nunca estão ativas ao mesmo tempo).
+  // Menos luzes na cena = menos custo em todos os fragmentos iluminados.
+  const colorLights = new Map();
+  const getColorLight = (spec) => {
+    if (!colorLights.has(spec.name)) {
+      const light = new THREE.PointLight(spec.color, 0, LIGHT_DISTANCE, 2);
+      scene.add(light);
+      colorLights.set(spec.name, light);
+    }
+    return colorLights.get(spec.name);
+  };
 
   const createColorSlot = (spec) => {
     const material = keyMaterials.get(spec.name);
@@ -87,8 +101,8 @@ export function setupKeySystem(scene, camera, portalPuzzle) {
     mesh.frustumCulled = false;
     mesh.userData.keyName = spec.name;
     mesh.userData.keyColor = spec.color;
-    const light = new THREE.PointLight(spec.color, 0, LIGHT_DISTANCE, 2);
-    scene.add(mesh, light);
+    const light = getColorLight(spec);
+    scene.add(mesh);
     const slot = { mesh, light, keyName: spec.name, keyColor: spec.color };
     park(slot);
     return slot;
@@ -102,7 +116,6 @@ export function setupKeySystem(scene, camera, portalPuzzle) {
   );
 
   const placedKeys = [];
-  const placedNames = new Set();
   const collectedNames = new Set();
   const pedestals = portalPuzzle?.pedestals ?? [];
   const hatch = portalPuzzle?.hatch;
@@ -113,9 +126,11 @@ export function setupKeySystem(scene, camera, portalPuzzle) {
   const keyWorldPosition = new THREE.Vector3();
   const pedestalWorldPosition = new THREE.Vector3();
 
-  function park({ mesh, light }) {
+  function park({ mesh, light, keyName }) {
     scene.add(mesh);
     mesh.position.set(0, PARKED_Y, 0);
+    // A luz da cor é compartilhada: se a chave já está no pedestal, ela é dela
+    if (placedNames.has(keyName)) return;
     light.position.copy(mesh.position);
     light.intensity = 0;
   }
@@ -148,8 +163,10 @@ export function setupKeySystem(scene, camera, portalPuzzle) {
     if (!slot) return;
     const { mesh, light } = slot;
     mesh.position.copy(position);
-    light.intensity = LIGHT_INTENSITY;
-    light.position.copy(position);
+    if (!placedNames.has(slot.keyName)) {
+      light.intensity = LIGHT_INTENSITY;
+      light.position.copy(position);
+    }
 
     drops.push({ slot, mesh, light, baseY: position.y, time: 0 });
   }
@@ -207,7 +224,7 @@ export function setupKeySystem(scene, camera, portalPuzzle) {
       drop.time += delta;
       drop.mesh.position.y = drop.baseY + Math.sin(drop.time * 2.5) * 0.15;
       drop.mesh.rotation.y += delta * 2;
-      drop.light.position.copy(drop.mesh.position);
+      if (!placedNames.has(drop.slot.keyName)) drop.light.position.copy(drop.mesh.position);
       if (drop.mesh.position.distanceTo(cameraPosition) <= PICKUP_DISTANCE) {
         park(drop.slot);
         drops.splice(i, 1);

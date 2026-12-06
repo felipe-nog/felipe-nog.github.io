@@ -3,6 +3,8 @@ import { clone as cloneSkinned } from "../build/jsm/utils/SkeletonUtils.js";
 import { ENEMY_TYPES, loadEnemyModels } from "../modeling/enemyModels.js";
 import { playSound } from "./audioControls.js";
 import { createEnemyProjectileSystem } from "./enemyProjectiles.js";
+import { ENEMY_PROJECTILE_TYPES, createEnemyProjectile } from "../modeling/enemyProjectile.js";
+import { createDart } from "../modeling/dart.js";
 
 const FADE_DURATION = 1.0;
 const HIT_FLASH_DURATION = 0.15;
@@ -17,6 +19,7 @@ const TURN_SPEED = 6;
 const AIM_TOLERANCE = 0.15; // rad
 const SHOOT_COOLDOWN = 1.3;
 const CHARGE_TIME = 0.5; // o orbe cresce antes do disparo
+const ANIMATION_RANGE = 70; // além disso o inimigo nem anima o esqueleto
 
 const ENEMY_SPAWNS = [
   { type: "ghost", position: [-20, 20.1, -40], axis: "x", range: 11 },
@@ -125,6 +128,8 @@ function createEnemy(type, template, spawnWorld, patrol, castleScale) {
     state: "alive", // alive | dying | dead
     deathTimer: 0,
     flashTimer: 0,
+    flashing: false,
+    shown: true,
     visibleAtNight: true,
     patrol: {
       axis: patrol.axis,
@@ -135,6 +140,16 @@ function createEnemy(type, template, spawnWorld, patrol, castleScale) {
     baseY: spawnWorld.y,
     time: Math.random() * 10,
   };
+}
+
+// Esconde só as partes visíveis do inimigo. A PointLight fica sempre ativa na
+// cena (intensidade 0 quando oculto): ocultar/remover uma luz muda o número de
+// luzes e força recompilar todos os materiais.
+function setShown(enemy, shown) {
+  enemy.shown = shown;
+  enemy.model.visible = shown;
+  enemy.orb.visible = shown;
+  enemy.healthBar.visible = shown;
 }
 
 function forEachMaterial(enemy, callback) {
@@ -165,7 +180,7 @@ export function setupEnemySystem(
 
   function refreshVisibility(enemy) {
     const visible = enemy.state !== "dead" && night;
-    enemy.holder.visible = visible;
+    setShown(enemy, visible);
     // A luz nunca é removida da cena (evita recompilar shaders); só zerada.
     enemy.light.intensity = visible ? LIGHT_INTENSITY * fadeFactor(enemy) : 0;
   }
@@ -203,7 +218,7 @@ export function setupEnemySystem(
 
   function createTarget(enemy) {
     return {
-      isHittable: () => enemy.state === "alive" && enemy.holder.visible,
+      isHittable: () => enemy.state === "alive" && enemy.shown,
       getHitSphere: (sphere) => {
         sphere.center.copy(enemy.holder.position);
         sphere.center.y += enemy.config.height * 0.5;
@@ -279,7 +294,7 @@ export function setupEnemySystem(
     toPlayer.subVectors(camera.position, enemy.holder.position);
     toPlayer.y = 0;
     const distance = toPlayer.length();
-    enemy.engaged = enemy.holder.visible && distance < AGGRO_RANGE;
+    enemy.engaged = enemy.shown && distance < AGGRO_RANGE;
 
     if (!enemy.engaged) {
       enemy.shootTimer = Math.max(enemy.shootTimer, 1);
@@ -326,20 +341,27 @@ export function setupEnemySystem(
         });
         if (enemy.deathTimer >= FADE_DURATION) {
           enemy.state = "dead";
-          scene.remove(enemy.holder);
+          // O holder NÃO sai da cena: remover a PointLight mudaria o número de
+          // luzes e recompilaria todos os shaders (travada ao matar o inimigo).
         }
       } else {
         combat(enemy, delta);
         move(enemy, delta);
       }
-      enemy.mixer?.update(delta);
+      // Esqueleto só é animado quando o jogador está perto o bastante para ver
+      if (enemy.mixer && enemy.holder.position.distanceToSquared(camera.position) < ANIMATION_RANGE ** 2) {
+        enemy.mixer.update(delta);
+      }
 
-      // Piscada de dano
+      // Piscada de dano: só toca nos materiais quando o estado muda
       enemy.flashTimer = Math.max(0, enemy.flashTimer - delta);
-      const flash = enemy.flashTimer > 0 ? 1 : 0;
-      enemy.model.traverse((object) => {
-        if (object.isMesh) object.material.emissive.setRGB(flash * 0.9, flash * 0.1, 0);
-      });
+      const flash = enemy.flashTimer > 0;
+      if (flash !== enemy.flashing) {
+        enemy.flashing = flash;
+        enemy.model.traverse((object) => {
+          if (object.isMesh) object.material.emissive.setRGB(flash ? 0.9 : 0, flash ? 0.1 : 0, 0);
+        });
+      }
 
       // Orbe pulsante e barra de vida sempre voltada para a câmera
       const charge =
@@ -357,5 +379,32 @@ export function setupEnemySystem(
     });
   }
 
-  return { update, targets, enemies };
+  /**
+   * Pré-compila os shaders usados só à noite (inimigos, projéteis, dardo) e
+   * força um desenho. Chamado atrás da tela de carregamento: sem isso o
+   * primeiro anoitecer/tiro compila tudo no meio do jogo e trava.
+   */
+  function warmUp(renderer) {
+    if (enemies.length === 0) return false;
+    const props = [
+      ...Object.keys(ENEMY_PROJECTILE_TYPES).map((type) => createEnemyProjectile(type)),
+      createDart(),
+    ];
+    const front = new THREE.Vector3(0, 0, -3).applyMatrix4(camera.matrixWorld);
+    props.forEach((prop) => {
+      prop.position.copy(front);
+      scene.add(prop);
+    });
+    const wasVisible = enemies.map((enemy) => enemy.shown);
+    enemies.forEach((enemy) => setShown(enemy, true));
+
+    renderer.compile(scene, camera);
+    renderer.render(scene, camera);
+
+    enemies.forEach((enemy, i) => setShown(enemy, wasVisible[i]));
+    props.forEach((prop) => scene.remove(prop));
+    return true;
+  }
+
+  return { update, targets, enemies, warmUp };
 }

@@ -155,6 +155,7 @@ const enemySystem = setupEnemySystem(
 // O jogo só começa quando o jogador clica em START na tela de carregamento.
 // Até lá a cena é apenas renderizada (aquece os shaders atrás da tela).
 let started = false;
+let shadersWarmed = false;
 
 // ---------- Pausa ----------
 // Em primeira pessoa, pausar = liberar o mouse (ESC ou P) e retomar = recapturá-lo;
@@ -199,8 +200,13 @@ function render() {
   requestAnimationFrame(render);
 
   if (!started) {
+    // Assim que os inimigos existirem, pré-compila os shaders da noite uma vez
+    if (!shadersWarmed) {
+      shadersWarmed = enemySystem.warmUp(renderer);
+      if (shadersWarmed) lighting.warmUp(renderer);
+    }
     lighting.update(clock.getElapsedTime());
-    updateCastleTorches(castelo.userData.torches, clock.elapsedTime);
+    updateCastleTorches(castelo.userData.torches, clock.elapsedTime, camera);
     renderer.render(scene, camera);
     return;
   }
@@ -208,7 +214,7 @@ function render() {
   const delta = clock.getDelta();
   lighting.update(clock.elapsedTime);
   updateCastleWater(agua, delta, lighting.directionalLight);
-  updateCastleTorches(castelo.userData.torches, clock.elapsedTime);
+  updateCastleTorches(castelo.userData.torches, clock.elapsedTime, camera);
   playerHealth.update(delta);
 
   if (playerHealth.isDead() || victoryScreen.hasWon() || pauseMenu.isPaused()) {
