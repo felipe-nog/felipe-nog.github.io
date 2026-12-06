@@ -12,6 +12,7 @@ import {
 } from "./controls/movementControls.js";
 import { buildCastle, updateDoors } from "./modeling/castle.js";
 import { setupDayNightLighting } from "./lighting/dayNightLighting.js";
+import { createCastleWater, updateCastleWater } from "./lighting/castleWater.js";
 import { setupEnemySystem } from "./controls/enemyControls.js";
 import { setupKeySystem } from "./controls/keyControls.js";
 import { waitForStart } from "./loading/loadingManager.js";
@@ -34,6 +35,8 @@ function createWaterFloorWithPortalOpening(castleScale) {
   const materialAgua = new THREE.MeshLambertMaterial({
     color: "rgb(35, 75, 115)",
     side: THREE.DoubleSide,
+    colorWrite: false,
+    depthWrite: false,
   });
   const pisoBase = new THREE.Mesh(
     new THREE.BoxGeometry(600, 0.1, 600),
@@ -117,7 +120,9 @@ const castelo = buildCastle(scene);
 const plano = createWaterFloorWithPortalOpening(castelo.scale.x);
 plano.userData.collisionType = "walkable";
 scene.add(plano);
-const lighting = setupDayNightLighting(scene, renderer, [castelo, plano]);
+const lighting = setupDayNightLighting(scene, renderer, [castelo, plano], camera);
+const agua = createCastleWater(castelo.scale.x);
+scene.add(agua);
 const portalWorldCenter = castelo.localToWorld(new THREE.Vector3(0, 0, 10));
 const portalHalfSize = 3.15 * castelo.scale.x;
 let reiniciandoAposQueda = false;
@@ -183,11 +188,14 @@ function render() {
   requestAnimationFrame(render);
 
   if (!started) {
+    lighting.update(clock.getElapsedTime());
     renderer.render(scene, camera);
     return;
   }
 
   const delta = clock.getDelta();
+  lighting.update(clock.elapsedTime);
+  updateCastleWater(agua, delta, lighting.directionalLight);
   playerHealth.update(delta);
 
   if (playerHealth.isDead() || victoryScreen.hasWon() || pauseMenu.isPaused()) {
