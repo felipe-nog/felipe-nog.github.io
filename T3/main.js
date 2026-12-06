@@ -13,6 +13,7 @@ import {
 import { buildCastle, updateDoors } from "./modeling/castle.js";
 import { setupDayNightLighting } from "./lighting/dayNightLighting.js";
 import { createCastleWater, updateCastleWater } from "./lighting/castleWater.js";
+import { updateCastleTorches } from "./modeling/torches.js";
 import { setupEnemySystem } from "./controls/enemyControls.js";
 import { setupKeySystem } from "./controls/keyControls.js";
 import { waitForStart } from "./loading/loadingManager.js";
@@ -189,6 +190,7 @@ function render() {
 
   if (!started) {
     lighting.update(clock.getElapsedTime());
+    updateCastleTorches(castelo.userData.torches, clock.elapsedTime);
     renderer.render(scene, camera);
     return;
   }
@@ -196,6 +198,7 @@ function render() {
   const delta = clock.getDelta();
   lighting.update(clock.elapsedTime);
   updateCastleWater(agua, delta, lighting.directionalLight);
+  updateCastleTorches(castelo.userData.torches, clock.elapsedTime);
   playerHealth.update(delta);
 
   if (playerHealth.isDead() || victoryScreen.hasWon() || pauseMenu.isPaused()) {

@@ -13,6 +13,7 @@ import { buildWallWalkways } from "./castle_parts/wallWalkways.js";
 import { buildExternalAccess } from "./castle_parts/externalAccess.js";
 import { buildCSGElements } from "./castle_parts/csgElements.js";
 import { applyWorldUVs } from "./textureMapping.js";
+import { buildCastleTorches } from "./torches.js";
 
 export { updateDoors } from "./castle_parts/doors.js";
 
@@ -57,6 +58,9 @@ export function buildCastle(scene) {
 
   // Texturas: projeta os UVs de todas as peças a partir da posição no mundo
   applyWorldUVs(grupoCastelo);
+
+  // Torches usam UVs próprios nos componentes e ficam registradas para animar.
+  buildCastleTorches(grupoCastelo, materials);
 
   return grupoCastelo;
 }

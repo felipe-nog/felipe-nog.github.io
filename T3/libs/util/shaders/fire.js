@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import FireShader from './fireShader.js'
 
+/** Shader volumétrico de fogo usado no exemplo exampleShaderFire.js. */
 export default class Fire extends THREE.Mesh {
    constructor(fireTex) { 
       var fireMaterial = new THREE.ShaderMaterial({
@@ -15,15 +16,17 @@ export default class Fire extends THREE.Mesh {
          vertexShader: FireShader.vertexShader,
          fragmentShader: FireShader.fragmentShader,
          transparent: true,
-         depthWrite: true,
+         depthWrite: false,
          depthTest: true
       });
 
       // initialize uniforms 
       fireMaterial.uniforms.fireTex.value = fireTex;
       fireMaterial.uniforms.invModelMatrix.value = new THREE.Matrix4();
+      fireMaterial.uniforms.seed.value = Math.random() * 100.0;
 
       super(new THREE.BoxGeometry(1.0, 1.0, 1.0), fireMaterial);
+      this.userData.isFire = true;
       this.setFileScale()
    }
 
@@ -32,9 +35,13 @@ export default class Fire extends THREE.Mesh {
       this.fireScale = value;
    }
 
-   update(clock) {
-      clock.update();
-      const time = clock.getElapsed();
+   update(clockOrTime) {
+      // Aceita tanto a API usada no exemplo (Timer) quanto tempo absoluto.
+      let time = clockOrTime;
+      if (typeof clockOrTime !== 'number') {
+         clockOrTime.update();
+         time = clockOrTime.getElapsed();
+      }
 
       var invModelMatrix = this.material.uniforms.invModelMatrix.value;
       this.updateMatrixWorld();

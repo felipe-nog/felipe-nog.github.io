@@ -55,6 +55,11 @@ export function setupDayNightLighting(scene, renderer, shadowCasters = [], camer
   shadowCasters.forEach((root) => {
     root.traverse((object) => {
       if (!object.isMesh) return;
+      if (object.userData.isFire) {
+        object.castShadow = false;
+        object.receiveShadow = false;
+        return;
+      }
       const materials = Array.isArray(object.material)
         ? object.material
         : [object.material];
