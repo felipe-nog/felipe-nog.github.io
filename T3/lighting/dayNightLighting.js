@@ -1,7 +1,7 @@
 import * as THREE from "three";
+import { setupAnimatedSkyboxes } from "./animatedSkyboxes.js";
 
 const day = {
-  background: 0x9bb9d0,
   skyColor: 0xffffff,
   groundColor: 0x4b5546,
   ambientIntensity: 1.15,
@@ -11,7 +11,6 @@ const day = {
 };
 
 const night = {
-  background: 0x101a32,
   skyColor: 0x7385b4,
   groundColor: 0x182033,
   ambientIntensity: 0.28,
@@ -20,7 +19,8 @@ const night = {
   position: new THREE.Vector3(-55, 95, -45),
 };
 
-export function setupDayNightLighting(scene, renderer, shadowCasters = []) {
+export function setupDayNightLighting(scene, renderer, shadowCasters = [], camera) {
+  const skyboxes = setupAnimatedSkyboxes(scene, camera);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
 
@@ -70,7 +70,9 @@ export function setupDayNightLighting(scene, renderer, shadowCasters = []) {
   let isNight = false;
   const applyLighting = () => {
     const preset = isNight ? night : day;
-    scene.background = new THREE.Color(preset.background);
+    // O fundo é renderizado pelas duas skyspheres procedurais.
+    scene.background = new THREE.Color(0x000000);
+    skyboxes.setNight(isNight);
     ambientLight.color.setHex(preset.skyColor);
     ambientLight.groundColor.setHex(preset.groundColor);
     ambientLight.intensity = preset.ambientIntensity;
@@ -96,5 +98,6 @@ export function setupDayNightLighting(scene, renderer, shadowCasters = []) {
     isNight: () => isNight,
     directionalLight,
     ambientLight,
+    update: (time) => skyboxes.update(time),
   };
 }
