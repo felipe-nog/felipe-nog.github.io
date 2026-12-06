@@ -12,7 +12,7 @@ import {
 } from "./controls/movementControls.js";
 import { buildCastle, updateDoors } from "./modeling/castle.js";
 import { setupDayNightLighting } from "./lighting/dayNightLighting.js";
-import { createCastleWater, updateCastleWater } from "./lighting/castleWater.js";
+import { createCastleWater, updateCastleWater } from "./modeling/castleWater.js";
 import { updateCastleTorches } from "./modeling/torches.js";
 import { setupEnemySystem } from "./controls/enemyControls.js";
 import { setupKeySystem } from "./controls/keyControls.js";
