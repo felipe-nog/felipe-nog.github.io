@@ -276,7 +276,7 @@ function addWoodenFootbridge(group, deckMaterial, postMaterial) {
       rail.position.set(side * railX, railY, centerZ);
       rail.castShadow = true;
       rail.receiveShadow = true;
-      rail.userData.collisionType = "none";
+      rail.userData.collisionType = "solid";
       group.add(rail);
     }
   }
@@ -292,7 +292,7 @@ function addWoodenFootbridge(group, deckMaterial, postMaterial) {
       post.position.set(side * railX, deckTopY + 0.72, z);
       post.castShadow = true;
       post.receiveShadow = true;
-      post.userData.collisionType = "none";
+      post.userData.collisionType = "solid";
       group.add(post);
 
       // Estacas na água a cada 2 postes

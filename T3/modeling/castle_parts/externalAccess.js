@@ -214,16 +214,6 @@ export function buildExternalAccess(grupoCastelo, materials) {
   trilhaOctogono.userData.collisionType = "walkable";
   grupoAcesso.add(trilhaOctogono);
 
-  // Vestígio de alvenaria na extremidade final da trilha do octógono
-  const restoPontaOctogono = new THREE.Mesh(
-    new THREE.BoxGeometry(larguraTrilha + 0.4, 0.16, 0.8),
-    matPedra,
-  );
-  restoPontaOctogono.position.set(0, 0.26, zOctogono + 10.6);
-  restoPontaOctogono.castShadow = true;
-  restoPontaOctogono.receiveShadow = true;
-  grupoAcesso.add(restoPontaOctogono);
-
   grupoCastelo.add(grupoAcesso);
 }
 
